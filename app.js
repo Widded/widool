@@ -3591,10 +3591,6 @@ function mountOteleme(root) {
     const body = lastRows.map((r) => `
       <tr${r.suspect ? ' class="ot-suspect" title="Şüpheli: nokta no veya koordinat; görselle karşılaştır."' : ''}>
         <td${r.nameSus ? ' class="ot-cell-suspect"' : ''}>${escHtml(r.name)}</td>
-        <td${r.xSus ? ' class="ot-cell-suspect"' : ''}>${fmt(r.x, 3)}</td>
-        <td${r.ySus ? ' class="ot-cell-suspect"' : ''}>${fmt(r.y, 3)}</td>
-        <td>${fmt(r.dx, 3)}</td>
-        <td>${fmt(r.dy, 3)}</td>
         <td class="ot-primary">${fmt(r.ox, 2)}</td>
         <td class="ot-primary">${fmt(r.oy, 2)}</td>
       </tr>`).join('');
@@ -3602,7 +3598,7 @@ function mountOteleme(root) {
       <table class="ot-table">
         <thead>
           <tr>
-            <th>Nokta</th><th>X</th><th>Y</th><th>ΔX</th><th>ΔY</th>
+            <th>Nokta</th>
             <th>Öteleme X (${unit})</th><th>Öteleme Y (${unit})</th>
           </tr>
         </thead>
