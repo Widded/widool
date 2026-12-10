@@ -1,0 +1,6 @@
+.yedek/
+docs/
+.vercel/
+_ocr_test.png
+.DS_Store
+Thumbs.db
