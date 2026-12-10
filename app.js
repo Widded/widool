@@ -3866,3 +3866,31 @@ function route() {
 
 route();
 window.addEventListener('hashchange', route);
+
+(function initMobileNav() {
+  const menu = document.getElementById('mobile-menu');
+  const sidebar = document.getElementById('sidebar');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  if (!menu || !sidebar || !backdrop) return;
+
+  const isMobile = () => window.matchMedia('(max-width: 900px)').matches;
+  const setNav = (open) => {
+    sidebar.classList.toggle('open', open);
+    backdrop.hidden = !open;
+    document.body.classList.toggle('nav-open', open);
+    menu.setAttribute('aria-expanded', String(open));
+    menu.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
+  };
+
+  menu.addEventListener('click', () => setNav(!sidebar.classList.contains('open')));
+  backdrop.addEventListener('click', () => setNav(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar.classList.contains('open')) setNav(false);
+  });
+  document.addEventListener('click', (e) => {
+    if (isMobile() && e.target.closest('.sidebar a')) setNav(false);
+  });
+  window.addEventListener('resize', () => {
+    if (!isMobile()) setNav(false);
+  });
+})();
