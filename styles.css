@@ -1463,7 +1463,7 @@ body {
   margin-bottom: 8px;
 }
 
-.ot-edit-head .field-label { margin: 0; }
+.ot-edit-head .field-label { margin: 0 auto 0 0; }
 
 .ot-edit-wrap {
   overflow: auto;

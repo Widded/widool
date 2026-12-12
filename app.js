@@ -2857,13 +2857,14 @@ function mountOteleme(root) {
       </div>
       <div class="ot-edit-head">
         <span class="field-label">Poligon No / X / Y</span>
+        <button type="button" class="chip" id="ot-order" title="Görseldeki sütun sırası">Görsel: Y–X</button>
         <button type="button" class="chip" id="ot-add">Satır ekle</button>
       </div>
       <div class="ot-edit-wrap" id="ot-edit-wrap"></div>
       <details class="ot-bulk">
         <summary>Toplu metin / yapıştır</summary>
-        <label class="field-label" for="ot-points">Her satıra bir nokta: Nokta No X Y</label>
-        <textarea id="ot-points" class="textarea" rows="5" placeholder="P1  500010.000  4500020.000&#10;P2  500025.500  4500035.250" autocomplete="off"></textarea>
+        <label class="field-label" for="ot-points" id="ot-bulk-label">Her satıra bir nokta: Nokta No Y X</label>
+        <textarea id="ot-points" class="textarea" rows="5" placeholder="P1  4500020.000  500010.000&#10;P2  4500035.250  500025.500" autocomplete="off"></textarea>
       </details>
       <div class="ot-actions">
         <button type="button" class="chip" id="ot-copy" disabled>Excel'e kopyala</button>
@@ -2937,6 +2938,8 @@ function mountOteleme(root) {
   const tableWrap = $('#ot-table-wrap', root);
   const editWrap = $('#ot-edit-wrap', root);
   const addBtn = $('#ot-add', root);
+  const orderBtn = $('#ot-order', root);
+  const bulkLabel = $('#ot-bulk-label', root);
   const imageInput = $('#ot-image', root);
   const ocrInfo = $('#ot-ocr-info', root);
   const compareBox = $('#ot-compare', root);
@@ -2947,6 +2950,19 @@ function mountOteleme(root) {
   const viewClose = $('#ot-view-close', root);
   let lastRows = [];
   let inputRows = [];
+  let columnOrder = 'yx';
+  try {
+    if (localStorage.getItem('widiple.kadastro.order') === 'xy') columnOrder = 'xy';
+  } catch (e) {}
+  const setOrderUI = () => {
+    orderBtn.textContent = `Görsel: ${columnOrder === 'yx' ? 'Y–X' : 'X–Y'}`;
+    orderBtn.title = `Görseldeki sütun sırası: ${columnOrder === 'yx' ? 'Y, X' : 'X, Y'}`;
+    bulkLabel.textContent = `Her satıra bir nokta: Nokta No ${columnOrder === 'yx' ? 'Y X' : 'X Y'}`;
+    pointsEl.placeholder = columnOrder === 'yx'
+      ? 'P1  4500020.000  500010.000\nP2  4500035.250  500025.500'
+      : 'P1  500010.000  4500020.000\nP2  500025.500  4500035.250';
+  };
+  setOrderUI();
   const baseAEl = $('#dk-a', root);
   const baseBEl = $('#dk-b', root);
   const dkMeta = $('#dk-meta', root);
@@ -2977,7 +2993,7 @@ function mountOteleme(root) {
     return Number.isFinite(v) && v > 0 ? v : null;
   };
 
-  const parsePoints = (text) => {
+  const parsePoints = (text, order = columnOrder) => {
     const rows = [];
     text.split(/\r?\n/).forEach((line) => {
       const raw = line.trim();
@@ -2985,13 +3001,13 @@ function mountOteleme(root) {
       let parts = raw.split(/\t|;/).map((s) => s.trim()).filter(Boolean);
       if (parts.length < 2) parts = raw.split(/\s+/).filter(Boolean);
       let name = '';
-      let xs;
-      let ys;
-      if (parts.length >= 3) { name = parts[0]; xs = parts[1]; ys = parts[2]; }
-      else if (parts.length === 2) { xs = parts[0]; ys = parts[1]; }
+      let first;
+      let second;
+      if (parts.length >= 3) { name = parts[0]; first = parts[1]; second = parts[2]; }
+      else if (parts.length === 2) { first = parts[0]; second = parts[1]; }
       else return;
-      const x = parseNum(xs);
-      const y = parseNum(ys);
+      const x = parseNum(order === 'yx' ? second : first);
+      const y = parseNum(order === 'yx' ? first : second);
       if (x === null || y === null) return;
       const nameAuto = !name;
       const nameSuspect = nameAuto || !/^[Pp]?\.?\d{1,6}$/.test(name) || name === '0';
@@ -3080,12 +3096,12 @@ function mountOteleme(root) {
     return c.toDataURL('image/png');
   };
 
-  const buildRowImages = (prepared, data, text) => {
-    const fullPts = parsePoints(text);
+  const buildRowImages = (prepared, data, text, order) => {
+    const fullPts = parsePoints(text, order);
     if (!fullPts.length || !data || !Array.isArray(data.lines)) return [];
     const linePts = data.lines.map((ln) => {
       const lineText = repairOcr((ln.text || '').trim());
-      const pts = parsePoints(lineText);
+      const pts = parsePoints(lineText, order);
       return { bbox: ln.bbox, pt: pts.length ? pts[0] : null };
     }).filter((l) => l.pt && l.bbox);
     return fullPts.map((p, idx) => {
@@ -3137,7 +3153,7 @@ function mountOteleme(root) {
           await worker.setParameters({ tessedit_pageseg_mode: psm });
           const res = await worker.recognize(r.img);
           const text = repairOcr(((res && res.data && res.data.text) || '').trim());
-          const pts = parsePoints(text);
+          const pts = parsePoints(text, columnOrder);
           pts.forEach((p) => {
             if (!p.nameAuto && (!bestName || String(p.name) === curName)) bestName = String(p.name);
             if (newX === null && intDigits(p.x) === modeX) newX = p.x;
@@ -3195,10 +3211,10 @@ function mountOteleme(root) {
           };
         };
         let best = await run(6);
-        let points = parsePoints(best.text);
+        let points = parsePoints(best.text, columnOrder);
         if (points.length < 3) {
           const alt = await run(11);
-          const altPoints = parsePoints(alt.text);
+          const altPoints = parsePoints(alt.text, columnOrder);
           if (altPoints.length > points.length) {
             best = alt;
             points = altPoints;
@@ -3206,7 +3222,7 @@ function mountOteleme(root) {
         }
         pointsEl.value = best.text;
         pointsEl.dispatchEvent(new Event('input', { bubbles: true }));
-        const images = buildRowImages(prepared, best.data, best.text);
+        const images = buildRowImages(prepared, best.data, best.text, columnOrder);
         let fixed = 0;
         if (images.some(Boolean)) {
           inputRows = inputRows.map((r, i) => ({ ...r, img: images[i] || null }));
@@ -3214,8 +3230,9 @@ function mountOteleme(root) {
           compute();
           fixed = await refineRows(worker);
         }
+        const weak = points.length > 2 && points.filter((p) => Math.abs(p.x) < 1000 && Math.abs(p.y) < 1000).length > points.length / 2;
         setOcr(points.length
-          ? `${points.length} nokta bulundu.${fixed ? ` ${fixed} satır satır görselinden düzeltildi.` : ''} Rakamları ve satır görsellerini karşılaştırıp düzelt.`
+          ? `${points.length} nokta bulundu.${fixed ? ` ${fixed} satır satır görselinden düzeltildi.` : ''}${weak ? ' Görsel net değil; değerler kısa görünüyor, mutlaka kontrol et.' : ''} Rakamları ve satır görsellerini karşılaştırıp düzelt.`
           : 'Nokta bulunamadı. Tabloyu daha dar kırpıp tekrar dene.');
       } finally {
         await worker.terminate();
@@ -3238,7 +3255,7 @@ function mountOteleme(root) {
   let cropStart = null;
   let cropBusy = false;
 
-  const cropDefaultHint = 'Nokta No + Y + X sütunlarını kapsayacak şekilde sürükle. Seçmezsen tüm görsel okunur.';
+  const cropDefaultHint = () => `Nokta No + ${columnOrder === 'yx' ? 'Y + X' : 'X + Y'} sütunlarını kapsayacak şekilde sürükle. Seçmezsen tüm görsel okunur.`;
 
   const showSel = () => {
     if (!cropRect) {
@@ -3328,8 +3345,19 @@ function mountOteleme(root) {
       }
     }
 
-    const box = kadTableBox(gray) || kadTextBlockBox(gray);
-    if (box) applyBox(box);
+    const table = kadTableBox(gray);
+    const text = kadTextBlockBox(gray);
+    const boxes = [];
+    if (table) boxes.push(table);
+    // Metin bloğu yedeği yalnızca görselin büyük kısmını kaplıyorsa güvenilir.
+    if (text && text.h >= 0.55 && text.w >= 0.45) boxes.push(text);
+    if (boxes.length) {
+      const left = Math.min(...boxes.map((b) => b.x));
+      const top = Math.min(...boxes.map((b) => b.y));
+      const right = Math.max(...boxes.map((b) => b.x + b.w));
+      const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+      applyBox({ x: left, y: top, w: right - left, h: bottom - top });
+    }
   };
 
   const openCrop = async (file) => {
@@ -3339,7 +3367,7 @@ function mountOteleme(root) {
       cropSkew = 0;
       compareBox.hidden = true;
       clearSel();
-      cropHint.textContent = cropDefaultHint;
+      cropHint.textContent = cropDefaultHint();
       cropModal.hidden = false;
       renderCrop(0, 0);
       cropOk.focus();
@@ -3406,7 +3434,7 @@ function mountOteleme(root) {
 
   $('#ot-crop-clear', root).addEventListener('click', () => {
     clearSel();
-    cropHint.textContent = cropDefaultHint;
+    cropHint.textContent = cropDefaultHint();
   });
 
   $('#ot-crop-cancel', root).addEventListener('click', closeCrop);
@@ -3648,11 +3676,23 @@ function mountOteleme(root) {
   });
 
   pointsEl.addEventListener('input', () => {
-    const pts = parsePoints(pointsEl.value);
+    const pts = parsePoints(pointsEl.value, columnOrder);
     if (!pts.length && !pointsEl.value.trim()) inputRows = [];
     else if (pts.length) {
       inputRows = pts.map((p) => ({ id: makeId(), name: String(p.name), x: String(p.x), y: String(p.y), suspectName: !!p.nameSuspect }));
     }
+    renderEdit();
+    compute();
+  });
+
+  orderBtn.addEventListener('click', () => {
+    columnOrder = columnOrder === 'yx' ? 'xy' : 'yx';
+    try { localStorage.setItem('widiple.kadastro.order', columnOrder); } catch (e) {}
+    setOrderUI();
+    cropHint.textContent = cropDefaultHint();
+    if (!inputRows.length) return;
+    inputRows = inputRows.map((r) => ({ ...r, x: r.y, y: r.x }));
+    pointsEl.value = inputRows.map((r) => columnOrder === 'yx' ? `${r.name} ${r.y} ${r.x}` : `${r.name} ${r.x} ${r.y}`).join('\n');
     renderEdit();
     compute();
   });
